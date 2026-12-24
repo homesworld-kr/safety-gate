@@ -40,16 +40,19 @@ fieldset{border:0;margin:0 0 24px;padding:0}legend,#f>label{font-weight:800;padd
 #res{background:var(--card);border-radius:0 0 16px 16px;padding:22px 20px}
 #head{font-size:26px;font-weight:800;line-height:1.3}#items{list-style:none;margin:14px 0;padding:0}
 #items li{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:12px 0;border-top:1px solid var(--line)}#items small{display:block;font-size:14px}#items strong{font-size:18px;line-height:1.4}#items b{white-space:nowrap;font-size:18px}
-#warn{color:var(--warn);font-weight:600;margin-top:8px}#alt{margin-top:16px}#alt ul{margin:4px 0 0;padding-left:20px}#alt button{display:block;width:100%;margin-top:8px;text-align:left}
+#warn{color:var(--warn);font-weight:600;margin-top:8px}#brace{margin-top:18px;padding:14px 16px;border:2px solid var(--hit);border-radius:12px}#brace small{display:block;font-size:14px;font-weight:600;color:var(--hit)}#brace strong{font-size:18px}#alt{margin-top:16px}#alt ul{margin:4px 0 0;padding-left:20px}#alt button{display:block;width:100%;margin-top:8px;text-align:left}
 </style>
 <svg id="pic" role="img" aria-label="안전문 설치 모습"></svg>
 <section id="res" aria-live="polite"><p id="head"></p><ul id="items"></ul><p id="note"></p><p id="warn"></p>
+<div id="brace" hidden><small>추가구매 추천</small><strong>일자 받침대</strong><p>설치 폭이 넓어 연장 패널을 여러 개 연결할 때 추천해요. 연결 부위의 꺾임과 안전문의 흔들림을 줄여줘요.</p></div>
 <div id="alt"></div></section>
 </main>
 <script>
 {
 // 제품 규격(cm). name은 스토어 '상품 선택' 옵션명과 같아야 합니다.
 const MAX_PANELS=4; // 한쪽당 2개, 양쪽 합계 4개
+const MAX_WIDTH=250; // 이 폭(cm) 이상은 설치를 추천하지 않음
+const BRACE_FROM=2; // 연장 패널이 이 개수 이상이면 일자 받침대 추천
 const ITEMS=[
 {name:'1. 홈스월드 이지게이트 안전문 / 블루',line:'이지게이트',tag:'블루',min:75,max:85,h:76,panels:[10,20,30,45],c:'#fff',k:'#6f9fe0'},
 {name:'2. 홈스월드 이지게이트 안전문 / 화이트',line:'이지게이트',tag:'화이트',min:75,max:86,h:76,panels:[10,20,30,45],c:'#fff',k:'#c9ced6'},
@@ -114,27 +117,29 @@ function draw(){
   $('pic').setAttribute('height',h);$('pic').innerHTML=o;
   $('pic').setAttribute('aria-label',`${sp.name}, ${now?`설치 폭 ${C(w)}cm, ${words(list)}`:'안전문만 설치한 모습'}`);
 }
-function show(head,note='',warn=''){$('head').textContent=head;$('note').textContent=note;$('warn').textContent=warn;$('items').innerHTML=$('alt').innerHTML=''}
+function show(head,note='',warn=''){$('head').textContent=head;$('note').textContent=note;$('warn').textContent=warn;$('items').innerHTML=$('alt').innerHTML='';$('brace').hidden=true}
 function calc(){
   sp=specs[radios.findIndex(r=>r.checked)]||specs[0];now=null;
-  const v=$('w').value.trim(),w=T(num(v)),ok=w>0,best=specs.map(s=>ok?find(s,w)[0]:null);
-  document.querySelectorAll('#pick i').forEach((e,i)=>{const s=specs[i],c=best[i];e.className=ok&&!c?'no':'';e.textContent=!ok?`${s.min}~${s.max}cm`:!c?'설치 불가':c.list.length?`패널 ${c.list.length}개`:'안전문만'});
-  $('range').textContent=`이 제품의 설치 가능 범위: ${C(sp.lo)}cm ~ ${C(sp.hi)}cm`;
+  const v=$('w').value.trim(),w=T(num(v)),ok=w>0,over=w>=T(MAX_WIDTH),best=specs.map(s=>ok&&!over?find(s,w)[0]:null);
+  document.querySelectorAll('#pick i').forEach((e,i)=>{const s=specs[i],c=best[i];e.className=ok&&!c?'no':'';e.textContent=!ok?`${s.min}~${s.max}cm`:!c?over?'추천 안 함':(w>s.hi?'범위 초과':'설치 불가'):c.list.length?`패널 ${c.list.length}개`:'안전문만'});
+  $('range').textContent=`이 제품의 설치 가능 범위: ${C(sp.lo)}cm ~ ${sp.hi>=T(MAX_WIDTH)?MAX_WIDTH+'cm 미만':C(sp.hi)+'cm'}`;
   if(!v){show(`안전문만으로 ${sp.min}~${sp.max}cm에 설치돼요`,'더 넓은 곳은 폭을 입력하면 필요한 연장 패널을 알려드려요.');draw();return}
   if(!ok){show('폭을 숫자로 입력해 주세요','예: 105 또는 105.5');draw();return}
+  if(over){show(`${MAX_WIDTH}cm 이상은 설치를 추천드리지 않아요`,'폭이 넓을수록 안전문이 흔들리거나 넘어질 수 있어요.');draw();return}
   const r=find(sp,w);
   if(!r.length){
     if(w<sp.lo)show('이 제품을 설치하기엔 폭이 좁아요',`최소 ${C(sp.lo)}cm부터 설치할 수 있어요.`);
-    else if(w>sp.hi)show('이 제품을 설치하기엔 폭이 넓어요',`최대 ${C(sp.hi)}cm까지 설치할 수 있어요.`);
+    else if(w>sp.hi)show('기본 구성보다 넓은 공간이에요',`이 제품은 최대 ${C(sp.hi)}cm까지 안내하고 있어요. 더 넓은 공간은 주문 전에 판매자에게 문의해 주세요.`);
     else{const i=sp.cover.findIndex(c=>c[0]>w);show('이 제품은 이 폭에 맞는 조합이 없어요',`가장 가까운 설치 가능 폭은 ${C(sp.cover[i-1][1])}cm 이하 또는 ${C(sp.cover[i][0])}cm 이상이에요.`)}
     const o=specs.map((s,i)=>[s,best[i],i]).filter(q=>q[1]).sort((x,y)=>x[1].list.length-y[1].list.length).slice(0,3);
     if(o.length)$('alt').innerHTML=`<b>${C(w)}cm에는 이 제품이 맞아요</b>`+o.map(([s,c,i])=>`<button type="button" data-i="${i}">${s.name}<br>${words(c.list)}</button>`).join('');
     draw();return}
   const c=r[0],m=sp.a+c.sum,M=sp.b+c.sum;now={w,c};
-  show(c.list.length?`안전문에 연장 패널 ${c.list.length}개가 필요해요`:'안전문만 있으면 돼요',`이 구성의 설치 가능 폭은 ${C(m)}~${C(M)}cm예요.`,
+  show(c.list.length?`안전문에 연장 패널 ${c.list.length}개가 필요해요`:'안전문만 있으면 돼요',`이 구성의 설치 가능 폭은 ${C(m)}~${M>T(MAX_WIDTH)?MAX_WIDTH+'cm 미만이에요':C(M)+'cm예요'}.`,
     Math.min(w-m,M-w)<5?'조절 범위의 끝에 가까운 폭이에요. 주문 전에 한 번 더 재주세요.':'');
   $('items').innerHTML=`<li><span><small>안전문 · 상품 선택</small><strong>${sp.name}</strong><small>가로 ${sp.min}~${sp.max}cm × 높이 ${sp.h}cm</small></span><b>1개</b></li>`+group(c.list).map(([p,n])=>`<li><span><small>추가 패널 구매 · 사이즈선택</small><strong>${C(p)}cm 연장 패널</strong></span><b>${n}개</b></li>`).join('');
   if(c.list.length)$('note').textContent+=` 연장 패널은 스토어에서 '추가 패널 구매'를 고른 뒤, 상품 선택에서 같은 안전문을 선택하면 나와요.`;
+  $('brace').hidden=c.list.length<BRACE_FROM;
   const alt=r.slice(1,4);
   if(alt.length)$('alt').innerHTML='<b>다른 조합으로도 가능해요</b><ul>'+alt.map(q=>`<li>${words(q.list)}</li>`).join('')+'</ul>';
   draw();
